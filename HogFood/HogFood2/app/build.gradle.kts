@@ -39,6 +39,12 @@ android {
     buildFeatures {
         compose = true
     }
+    testOptions {
+        unitTests {
+            // Robolectric (Compose UI testai JVM aplinkoje) reikalauja Android resursų
+            isIncludeAndroidResources = true
+        }
+    }
 }
 
 detekt {
@@ -90,4 +96,9 @@ dependencies {
     testImplementation("io.mockk:mockk:1.13.8")
     testImplementation("app.cash.turbine:turbine:1.0.0")
     testImplementation("androidx.arch.core:core-testing:2.2.0")
+
+    // Compose UI testai JVM aplinkoje (Robolectric) – CartScreen charakterizacijai
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.ui.test.junit4)
+    testImplementation("org.robolectric:robolectric:4.13")
 }
