@@ -12,6 +12,7 @@ import kotlinx.coroutines.test.setMain
 import lt.hogfood.hogfood.data.api.FoodApi
 import lt.hogfood.hogfood.data.model.DishDetails
 import lt.hogfood.hogfood.ui.cart.CartViewModel
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -287,5 +288,59 @@ class CartViewModelTest {
                 }
             )
         }
+    }
+
+    // =====================================================================
+    // HW2: papildomi charakterizacijos testai prieš pertvarkymą
+    // (placeOrder turi 3 kelius – HW1 metu buvo padengti tik 2)
+    // =====================================================================
+
+    @Test
+    fun `HW2 server error response shows rejection message and keeps cart`() = runTest {
+        coEvery { foodApi.placeOrder(any(), any()) } returns Response.error(500, "".toResponseBody(null))
+
+        viewModel.addToCart(mockDish, 1)
+        var successCalled = false
+        viewModel.placeOrder(onSuccess = { successCalled = true })
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals("Nepavyko pateikti užsakymo", viewModel.orderError.value)
+        assertFalse(successCalled)
+        assertEquals(1, viewModel.items.value.size)
+        assertFalse(viewModel.isPlacingOrder.value)
+    }
+
+    @Test
+    fun `HW2 failed order keeps cart and stops loading`() = runTest {
+        coEvery { foodApi.placeOrder(any(), any()) } throws Exception("Serverio klaida")
+
+        viewModel.addToCart(mockDish, 2)
+        viewModel.placeOrder()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals("Klaida: Serverio klaida", viewModel.orderError.value)
+        assertEquals(2, viewModel.items.value[0].quantity)
+        assertFalse(viewModel.isPlacingOrder.value)
+    }
+
+    @Test
+    fun `HW2 decreasing quantity of dish not in cart changes nothing`() {
+        viewModel.addToCart(mockDish, 2)
+
+        viewModel.decreaseQuantity(999)
+
+        assertEquals(1, viewModel.items.value.size)
+        assertEquals(2, viewModel.items.value[0].quantity)
+    }
+
+    @Test
+    fun `HW2 increasing and removing dish not in cart changes nothing`() {
+        viewModel.addToCart(mockDish, 1)
+
+        viewModel.increaseQuantity(999)
+        viewModel.removeItem(999)
+
+        assertEquals(1, viewModel.items.value.size)
+        assertEquals(1, viewModel.items.value[0].quantity)
     }
 }
