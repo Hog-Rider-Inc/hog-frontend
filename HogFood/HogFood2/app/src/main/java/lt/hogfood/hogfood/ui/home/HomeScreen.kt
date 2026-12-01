@@ -43,6 +43,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import lt.hogfood.hogfood.data.model.FoodItem
 import lt.hogfood.hogfood.data.model.RecommendationItem
+import lt.hogfood.hogfood.ui.common.getCategoryColor
 import lt.hogfood.hogfood.ui.theme.CardBackground
 import lt.hogfood.hogfood.ui.theme.PrimaryBlue
 import lt.hogfood.hogfood.ui.theme.TextPrimary
@@ -50,19 +51,6 @@ import lt.hogfood.hogfood.ui.theme.TextSecondary
 import androidx.compose.material.pullrefresh.PullRefreshIndicator
 import androidx.compose.material.pullrefresh.pullRefresh
 import androidx.compose.material.pullrefresh.rememberPullRefreshState
-
-fun getCategoryColor(category: String?): Color {
-    return when {
-        category == null -> Color(0xFF7F77DD)
-        category.lowercase().contains("sriub") -> Color(0xFF1D9E75)
-        category.lowercase().contains("pic") -> Color(0xFF185FA5)
-        category.lowercase().contains("desert") || category.lowercase().contains("tort") || category.lowercase().contains("pyrag") -> Color(0xFFD4537E)
-        category.lowercase().contains("burger") || category.lowercase().contains("mėsain") -> Color(0xFFD85A30)
-        category.lowercase().contains("užkand") || category.lowercase().contains("salotos") -> Color(0xFFBA7517)
-        category.lowercase().contains("suši") || category.lowercase().contains("rolin") || category.lowercase().contains("nigiri") -> Color(0xFF2196A6)
-        else -> Color(0xFF7F77DD)
-    }
-}
 
 fun fixGithubUrl(url: String?): String? {
     return url

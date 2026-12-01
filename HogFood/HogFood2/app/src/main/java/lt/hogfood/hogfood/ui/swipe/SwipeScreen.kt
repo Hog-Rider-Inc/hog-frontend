@@ -43,7 +43,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import lt.hogfood.hogfood.data.model.RecommendationItem
 import lt.hogfood.hogfood.ui.home.fixGithubUrl
-import lt.hogfood.hogfood.ui.home.getCategoryColor
+import lt.hogfood.hogfood.ui.common.getCategoryColor
 import lt.hogfood.hogfood.ui.theme.CardBackground
 import lt.hogfood.hogfood.ui.theme.HeartRed
 import lt.hogfood.hogfood.ui.theme.PrimaryBlue

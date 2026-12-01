@@ -38,7 +38,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
-import lt.hogfood.hogfood.ui.home.getCategoryColor
+import lt.hogfood.hogfood.ui.common.getCategoryColor
 import lt.hogfood.hogfood.ui.theme.CardBackground
 import lt.hogfood.hogfood.ui.theme.PrimaryBlue
 import lt.hogfood.hogfood.ui.theme.TextPrimary

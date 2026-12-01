@@ -10,3 +10,12 @@ val TextSecondary = Color(0xFF888888)
 val CardBackground = Color(0xFFF5F5F3)
 val AiBoxBackground = Color(0xFFE6F1FB)
 val SurfaceWhite = Color(0xFFFFFFFF)
+
+// Patiekalų kategorijų spalvos (naudoja ui/common/CategoryStyle.kt)
+val CategoryDefault = Color(0xFF7F77DD)
+val CategorySoup = Color(0xFF1D9E75)
+val CategoryPizza = PrimaryBlue
+val CategoryDessert = Color(0xFFD4537E)
+val CategoryBurger = Color(0xFFD85A30)
+val CategorySnack = Color(0xFFBA7517)
+val CategorySushi = Color(0xFF2196A6)

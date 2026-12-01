@@ -44,7 +44,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import lt.hogfood.hogfood.data.model.CartItem
 import lt.hogfood.hogfood.ui.home.fixGithubUrl
-import lt.hogfood.hogfood.ui.home.getCategoryColor
+import lt.hogfood.hogfood.ui.common.getCategoryColor
 import lt.hogfood.hogfood.ui.theme.CardBackground
 import lt.hogfood.hogfood.ui.theme.PrimaryBlue
 import lt.hogfood.hogfood.ui.theme.TextPrimary

@@ -1,7 +1,7 @@
 package lt.hogfood.hogfood
 
 import androidx.compose.ui.graphics.Color
-import lt.hogfood.hogfood.ui.home.getCategoryColor
+import lt.hogfood.hogfood.ui.common.getCategoryColor
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
