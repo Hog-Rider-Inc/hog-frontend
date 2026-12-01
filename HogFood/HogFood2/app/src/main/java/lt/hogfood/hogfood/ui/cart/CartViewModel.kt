@@ -5,15 +5,13 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import lt.hogfood.hogfood.data.api.FoodApi
-import lt.hogfood.hogfood.data.api.RetrofitClient
 import lt.hogfood.hogfood.data.model.CartItem
 import lt.hogfood.hogfood.data.model.DishDetails
-import lt.hogfood.hogfood.data.model.OrderedMenuItem
-import lt.hogfood.hogfood.data.model.OrderRequest
+import lt.hogfood.hogfood.data.repository.FoodRepository
+import lt.hogfood.hogfood.data.repository.OrderRejectedException
 
 class CartViewModel(
-    private val foodApi: FoodApi = RetrofitClient.foodApi
+    private val repository: FoodRepository = FoodRepository()
 ) : ViewModel() {
 
     private val _items = MutableStateFlow<List<CartItem>>(emptyList())
@@ -87,32 +85,26 @@ class CartViewModel(
             _isPlacingOrder.value = true
             _orderError.value = null
             try {
-                val orderedItems = _items.value.map { item ->
-                    OrderedMenuItem(
-                        id = item.dishId,
-                        quantity = item.quantity
-                    )
-                }
-                val orderRequest = OrderRequest(
-                    orderedMenuItems = orderedItems
-                )
-                val response = foodApi.placeOrder(userId = 1, request = orderRequest)
-                if (response.isSuccessful) {
-                    clearCart()
-                    onSuccess()
-                } else {
-                    _orderError.value = "Nepavyko pateikti užsakymo"
-                }
-            } catch (e: Exception) {
-                _orderError.value = "Klaida: ${e.message}"
+                repository.placeOrder(userId = DEMO_USER_ID, items = _items.value)
+                    .onSuccess {
+                        clearCart()
+                        onSuccess()
+                    }
+                    .onFailure { _orderError.value = orderErrorMessage(it) }
             } finally {
                 _isPlacingOrder.value = false
             }
         }
     }
 
+    private fun orderErrorMessage(error: Throwable): String =
+        if (error is OrderRejectedException) "Nepavyko pateikti užsakymo" else "Klaida: ${error.message}"
+
     companion object {
         const val DELIVERY_FEE = 2.99
         const val SERVICE_FEE = 0.99
+
+        /** Prisijungimo dar nėra – visi užsakymai siunčiami demo vartotojui (kaip ir anksčiau). */
+        private const val DEMO_USER_ID = 1
     }
 }

@@ -9,11 +9,14 @@ import lt.hogfood.hogfood.data.mock.mockDietaryTags
 import lt.hogfood.hogfood.data.mock.mockFoodItems
 import lt.hogfood.hogfood.data.mock.mockOrders
 import lt.hogfood.hogfood.data.mock.mockRecommendations
+import lt.hogfood.hogfood.data.model.CartItem
 import lt.hogfood.hogfood.data.model.Category
 import lt.hogfood.hogfood.data.model.DietaryTag
 import lt.hogfood.hogfood.data.model.DishDetails
 import lt.hogfood.hogfood.data.model.FoodItem
 import lt.hogfood.hogfood.data.model.Order
+import lt.hogfood.hogfood.data.model.OrderRequest
+import lt.hogfood.hogfood.data.model.OrderedMenuItem
 import lt.hogfood.hogfood.data.model.RecommendationItem
 
 /**
@@ -64,6 +67,18 @@ class FoodRepository(
     suspend fun getOrders(clientId: Int): Result<List<Order>> =
         fetchListOrFallback({ foodApi.getOrders(clientId).body() }) { mockOrders }
 
+    /**
+     * Pateikia užsakymą. Sėkmė – Result.success; serverio atmetimas – [OrderRejectedException];
+     * tinklo klaida – ta pati išimtis, kurią išmetė API klientas.
+     */
+    suspend fun placeOrder(userId: Int, items: List<CartItem>): Result<Unit> = runCatching {
+        val request = OrderRequest(
+            orderedMenuItems = items.map { OrderedMenuItem(id = it.dishId, quantity = it.quantity) }
+        )
+        val response = foodApi.placeOrder(userId = userId, request = request)
+        if (!response.isSuccessful) throw OrderRejectedException(response.code())
+    }
+
     // ----- Bendra atsarginių duomenų logika (anksčiau kartota kiekviename metode) -----
 
     /** API atsakymas; jei jo nėra (null) arba įvyko klaida – atsarginiai (mock) duomenys. */
@@ -103,6 +118,9 @@ class FoodRepository(
     private fun mockSwipeItem(): RecommendationItem? =
         mockRecommendations.getOrNull(mockSwipeIndex)
 }
+
+/** Serveris atsakė, bet užsakymo nepriėmė (ne 2xx HTTP kodas). */
+class OrderRejectedException(val httpCode: Int) : Exception("Užsakymas atmestas, HTTP $httpCode")
 
 private fun FoodItem.toDetails() = DishDetails(
     id = id,

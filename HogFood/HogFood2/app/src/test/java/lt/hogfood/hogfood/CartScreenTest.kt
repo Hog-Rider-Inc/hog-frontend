@@ -13,6 +13,7 @@ import io.mockk.coVerify
 import io.mockk.mockk
 import lt.hogfood.hogfood.data.api.FoodApi
 import lt.hogfood.hogfood.data.model.DishDetails
+import lt.hogfood.hogfood.data.repository.FoodRepository
 import lt.hogfood.hogfood.ui.cart.CartScreen
 import lt.hogfood.hogfood.ui.cart.CartViewModel
 import okhttp3.ResponseBody.Companion.toResponseBody
@@ -59,7 +60,7 @@ class CartScreenTest {
         originalLocale = Locale.getDefault()
         Locale.setDefault(Locale.US)
         foodApi = mockk(relaxed = true)
-        viewModel = CartViewModel(foodApi)
+        viewModel = CartViewModel(FoodRepository(foodApi, mockk(), mockk()))
     }
 
     @After

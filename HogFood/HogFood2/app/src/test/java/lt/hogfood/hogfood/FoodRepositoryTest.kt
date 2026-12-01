@@ -15,6 +15,7 @@ import lt.hogfood.hogfood.data.mock.mockDietaryTags
 import lt.hogfood.hogfood.data.mock.mockFoodItems
 import lt.hogfood.hogfood.data.mock.mockOrders
 import lt.hogfood.hogfood.data.mock.mockRecommendations
+import lt.hogfood.hogfood.data.model.CartItem
 import lt.hogfood.hogfood.data.model.Category
 import lt.hogfood.hogfood.data.model.DietaryTag
 import lt.hogfood.hogfood.data.model.DishDetails
@@ -22,10 +23,13 @@ import lt.hogfood.hogfood.data.model.FoodItem
 import lt.hogfood.hogfood.data.model.Order
 import lt.hogfood.hogfood.data.model.RecommendationItem
 import lt.hogfood.hogfood.data.repository.FoodRepository
+import lt.hogfood.hogfood.data.repository.OrderRejectedException
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import io.mockk.coVerify
 import org.junit.Before
 import org.junit.Test
 import retrofit2.Response
@@ -341,5 +345,43 @@ class FoodRepositoryTest {
         coEvery { foodApi.getOrders(any()) } throws IOException("offline")
 
         assertEquals(mockOrders, repository.getOrders(1).getOrThrow())
+    }
+
+    // ---------- placeOrder (HW2 R4: perkelta iš CartViewModel) ----------
+
+    private val cartItems = listOf(
+        CartItem(dishId = 1, name = "Cepelinai", restaurantName = "Gurmanai", price = 12.90, imageUrl = null, quantity = 2)
+    )
+
+    @Test
+    fun `placeOrder sends dish ids and quantities and succeeds on 2xx`() = runTest {
+        coEvery { foodApi.placeOrder(any(), any()) } returns Response.success(Unit)
+
+        assertTrue(repository.placeOrder(userId = 1, items = cartItems).isSuccess)
+        coVerify {
+            foodApi.placeOrder(
+                userId = 1,
+                request = match { it.orderedMenuItems.single().let { m -> m.id == 1 && m.quantity == 2 } }
+            )
+        }
+    }
+
+    @Test
+    fun `placeOrder fails with OrderRejectedException on non-2xx response`() = runTest {
+        coEvery { foodApi.placeOrder(any(), any()) } returns Response.error(500, "".toResponseBody(null))
+
+        val error = repository.placeOrder(userId = 1, items = cartItems).exceptionOrNull()
+
+        assertTrue(error is OrderRejectedException)
+        assertEquals(500, (error as OrderRejectedException).httpCode)
+    }
+
+    @Test
+    fun `placeOrder fails with original exception when API throws`() = runTest {
+        coEvery { foodApi.placeOrder(any(), any()) } throws IOException("offline")
+
+        val error = repository.placeOrder(userId = 1, items = cartItems).exceptionOrNull()
+
+        assertTrue(error is IOException)
     }
 }

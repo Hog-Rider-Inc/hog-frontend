@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import lt.hogfood.hogfood.data.api.FoodApi
 import lt.hogfood.hogfood.data.model.DishDetails
+import lt.hogfood.hogfood.data.repository.FoodRepository
 import lt.hogfood.hogfood.ui.cart.CartViewModel
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
@@ -52,7 +53,7 @@ class CartViewModelTest {
     fun setup() {
         Dispatchers.setMain(testDispatcher)
         foodApi = mockk(relaxed = true)
-        viewModel = CartViewModel(foodApi)
+        viewModel = CartViewModel(FoodRepository(foodApi, mockk(), mockk()))
     }
 
     @After
