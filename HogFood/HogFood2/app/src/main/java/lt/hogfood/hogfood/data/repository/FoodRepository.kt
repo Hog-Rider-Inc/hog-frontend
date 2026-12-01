@@ -1,5 +1,8 @@
 package lt.hogfood.hogfood.data.repository
 
+import lt.hogfood.hogfood.data.api.FoodApi
+import lt.hogfood.hogfood.data.api.InteractionApi
+import lt.hogfood.hogfood.data.api.RecommendApi
 import lt.hogfood.hogfood.data.api.RetrofitClient
 import lt.hogfood.hogfood.data.mock.mockCategories
 import lt.hogfood.hogfood.data.mock.mockDietaryTags
@@ -13,27 +16,72 @@ import lt.hogfood.hogfood.data.model.FoodItem
 import lt.hogfood.hogfood.data.model.Order
 import lt.hogfood.hogfood.data.model.RecommendationItem
 
-class FoodRepository {
+/**
+ * API klientai perduodami per konstruktorių (priklausomybių injekcija), todėl testuose
+ * galima paduoti netikrus klientus. Numatytosios reikšmės palieka esamus kvietimus nepakeistus.
+ */
+class FoodRepository(
+    private val foodApi: FoodApi = RetrofitClient.foodApi,
+    private val recommendApi: RecommendApi = RetrofitClient.recommendApi,
+    private val interactionApi: InteractionApi = RetrofitClient.interactionApi
+) {
 
-    private val foodApi = RetrofitClient.foodApi
-    private val recommendApi = RetrofitClient.recommendApi
-    private val interactionApi = RetrofitClient.interactionApi
+    private var mockSwipeIndex = 0
 
-    suspend fun getAllDishes(): Result<List<FoodItem>> = runCatching {
-        val response = foodApi.searchDishes()
-        val body = response.body()
-        if (body.isNullOrEmpty()) mockFoodItems else body
-    }.recoverCatching { mockFoodItems }
+    suspend fun getAllDishes(): Result<List<FoodItem>> =
+        fetchListOrFallback({ foodApi.searchDishes().body() }) { mockFoodItems }
 
     suspend fun searchDishes(
         query: String = "",
         category: String? = null,
         dietary: String? = null
-    ): Result<List<FoodItem>> = runCatching {
-        val response = foodApi.searchDishes(query = query, category = category, dietary = dietary)
-        val body = response.body()
-        if (body.isNullOrEmpty()) filterMock(query, category, dietary) else body
-    }.recoverCatching { filterMock(query, category, dietary) }
+    ): Result<List<FoodItem>> =
+        fetchListOrFallback({ foodApi.searchDishes(query = query, category = category, dietary = dietary).body() }) {
+            filterMock(query, category, dietary)
+        }
+
+    suspend fun getCategories(): Result<List<Category>> =
+        fetchListOrFallback({ foodApi.getCategories().body() }) { mockCategories }
+
+    suspend fun getDietaryTags(): Result<List<DietaryTag>> =
+        fetchListOrFallback({ foodApi.getDietaryTags().body() }) { mockDietaryTags }
+
+    suspend fun getDishById(id: Int): Result<DishDetails> =
+        fetchOrFallback({ foodApi.getDishById(id).body() }) { mockDishDetails(id) }
+
+    suspend fun getRecommendations(): Result<List<RecommendationItem>> =
+        fetchListOrFallback({ recommendApi.getRecommendations().body() }) { mockRecommendations }
+
+    suspend fun getInteractionItem(): Result<RecommendationItem?> =
+        fetchOrFallback({ interactionApi.getInteractionItem().body() }) { mockSwipeItem() }
+
+    suspend fun likeItem(itemId: Int): Result<Unit> =
+        sendSwipe { interactionApi.likeItem(itemId = itemId) }
+
+    suspend fun dislikeItem(itemId: Int): Result<Unit> =
+        sendSwipe { interactionApi.dislikeItem(itemId = itemId) }
+
+    suspend fun getOrders(clientId: Int): Result<List<Order>> =
+        fetchListOrFallback({ foodApi.getOrders(clientId).body() }) { mockOrders }
+
+    // ----- Bendra atsarginių duomenų logika (anksčiau kartota kiekviename metode) -----
+
+    /** API atsakymas; jei jo nėra (null) arba įvyko klaida – atsarginiai (mock) duomenys. */
+    private suspend fun <T> fetchOrFallback(call: suspend () -> T?, fallback: () -> T): Result<T> =
+        runCatching { call() ?: fallback() }.recoverCatching { fallback() }
+
+    /** Tas pats sąrašams: tuščias sąrašas taip pat reiškia „duomenų nėra“. */
+    private suspend fun <T> fetchListOrFallback(
+        call: suspend () -> List<T>?,
+        fallback: () -> List<T>
+    ): Result<List<T>> = fetchOrFallback({ call()?.takeIf { it.isNotEmpty() } }, fallback)
+
+    /** Swipe siunčiamas į API, bet nepriklausomai nuo atsakymo pereinama prie kito mock elemento. */
+    private suspend fun sendSwipe(call: suspend () -> Unit): Result<Unit> {
+        runCatching { call() }
+        mockSwipeIndex++
+        return Result.success(Unit)
+    }
 
     private fun filterMock(query: String, category: String?, dietary: String?): List<FoodItem> {
         return mockFoodItems.filter { item ->
@@ -48,62 +96,12 @@ class FoodRepository {
         }
     }
 
-    suspend fun getCategories(): Result<List<Category>> = runCatching {
-        val response = foodApi.getCategories()
-        val body = response.body()
-        if (body.isNullOrEmpty()) mockCategories else body
-    }.recoverCatching { mockCategories }
+    /** Nežinomam id grąžinamas pirmas mock patiekalas (kaip ir anksčiau). */
+    private fun mockDishDetails(id: Int): DishDetails =
+        (mockFoodItems.find { it.id == id } ?: mockFoodItems.first()).toDetails()
 
-    suspend fun getDietaryTags(): Result<List<DietaryTag>> = runCatching {
-        val response = foodApi.getDietaryTags()
-        val body = response.body()
-        if (body.isNullOrEmpty()) mockDietaryTags else body
-    }.recoverCatching { mockDietaryTags }
-
-    suspend fun getDishById(id: Int): Result<DishDetails> = runCatching {
-        val response = foodApi.getDishById(id)
-        response.body() ?: mockFoodItems.find { it.id == id }?.toDetails()
-        ?: error("Patiekalas nerastas")
-    }.recoverCatching {
-        mockFoodItems.find { it.id == id }?.toDetails()
-            ?: mockFoodItems.first().toDetails()
-    }
-
-    suspend fun getRecommendations(): Result<List<RecommendationItem>> = runCatching {
-        val response = recommendApi.getRecommendations()
-        val body = response.body()
-        if (body.isNullOrEmpty()) mockRecommendations else body
-    }.recoverCatching { mockRecommendations }
-
-    private var mockSwipeIndex = 0
-
-    suspend fun getInteractionItem(): Result<RecommendationItem?> = runCatching {
-        val response = interactionApi.getInteractionItem()
-        response.body() ?: mockSwipeItem()
-    }.recoverCatching { mockSwipeItem() }
-
-    private fun mockSwipeItem(): RecommendationItem? {
-        if (mockSwipeIndex >= mockRecommendations.size) return null
-        return mockRecommendations[mockSwipeIndex]
-    }
-
-    suspend fun likeItem(itemId: Int): Result<Unit> = runCatching {
-        interactionApi.likeItem(itemId = itemId)
-        mockSwipeIndex++
-        Unit
-    }.recoverCatching { mockSwipeIndex++; Unit }
-
-    suspend fun dislikeItem(itemId: Int): Result<Unit> = runCatching {
-        interactionApi.dislikeItem(itemId = itemId)
-        mockSwipeIndex++
-        Unit
-    }.recoverCatching { mockSwipeIndex++; Unit }
-
-    suspend fun getOrders(clientId: Int): Result<List<Order>> = runCatching {
-        val response = foodApi.getOrders(clientId)
-        val body = response.body()
-        if (body.isNullOrEmpty()) mockOrders else body
-    }.recoverCatching { mockOrders }
+    private fun mockSwipeItem(): RecommendationItem? =
+        mockRecommendations.getOrNull(mockSwipeIndex)
 }
 
 private fun FoodItem.toDetails() = DishDetails(
