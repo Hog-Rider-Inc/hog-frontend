@@ -46,9 +46,15 @@ import lt.hogfood.hogfood.data.model.CartItem
 import lt.hogfood.hogfood.ui.home.fixGithubUrl
 import lt.hogfood.hogfood.ui.common.getCategoryColor
 import lt.hogfood.hogfood.ui.theme.CardBackground
+import lt.hogfood.hogfood.ui.theme.DeleteBackground
+import lt.hogfood.hogfood.ui.theme.DividerGray
+import lt.hogfood.hogfood.ui.theme.DividerLight
+import lt.hogfood.hogfood.ui.theme.HeartRed
 import lt.hogfood.hogfood.ui.theme.PrimaryBlue
 import lt.hogfood.hogfood.ui.theme.TextPrimary
 import lt.hogfood.hogfood.ui.theme.TextSecondary
+
+private const val DISABLED_ALPHA = 0.6f
 
 @Composable
 fun CartScreen(cartViewModel: CartViewModel) {
@@ -57,39 +63,12 @@ fun CartScreen(cartViewModel: CartViewModel) {
     val orderError by cartViewModel.orderError.collectAsState()
     var showSuccessDialog by remember { mutableStateOf(false) }
 
-
     if (showSuccessDialog) {
-        AlertDialog(
-            onDismissRequest = { },
-            confirmButton = {
-                Surface(
-                    onClick = {
-                        showSuccessDialog = false
-                        cartViewModel.clearCart()
-                    },
-                    shape = RoundedCornerShape(50.dp),
-                    color = PrimaryBlue
-                ) {
-                    Text(
-                        "Gerai",
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp)
-                    )
-                }
-            },
-            title = {
-                Text("Užsakymas pateiktas! 🎉", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            },
-            text = {
-                Text(
-                    "Jūsų užsakymas sėkmingai pateiktas. Netrukus pradėsime jį ruošti!",
-                    fontSize = 14.sp,
-                    color = TextSecondary
-                )
-            },
-            shape = RoundedCornerShape(16.dp),
-            containerColor = Color.White
+        OrderSuccessDialog(
+            onConfirm = {
+                showSuccessDialog = false
+                cartViewModel.clearCart()
+            }
         )
     }
 
@@ -98,136 +77,199 @@ fun CartScreen(cartViewModel: CartViewModel) {
             .fillMaxSize()
             .background(Color.White)
     ) {
-        // Header
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 16.dp)
-        ) {
-            Text("Krepšelis", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-            if (items.isNotEmpty()) {
-                Text(
-                    "${items.sumOf { it.quantity }} prekės",
-                    fontSize = 13.sp,
-                    color = TextSecondary,
-                    modifier = Modifier.align(Alignment.CenterEnd)
-                )
-            }
-        }
+        CartHeader(itemCount = cartViewModel.totalCount.takeIf { items.isNotEmpty() })
 
         if (items.isEmpty()) {
-            Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("🛒", fontSize = 48.sp)
-                    Spacer(Modifier.height(16.dp))
-                    Text("Krepšelis tuščias", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-                    Spacer(Modifier.height(8.dp))
-                    Text("Pridėk patiekalų iš meniu", fontSize = 14.sp, color = TextSecondary)
-                }
-            }
+            EmptyCartContent(modifier = Modifier.weight(1f))
         } else {
-            LazyColumn(modifier = Modifier.weight(1f)) {
-                items(items) { item ->
-                    CartItemRow(
-                        item = item,
-                        onIncrease = { cartViewModel.increaseQuantity(item.dishId) },
-                        onDecrease = { cartViewModel.decreaseQuantity(item.dishId) },
-                        onRemove = { cartViewModel.removeItem(item.dishId) }
-                    )
-                    HorizontalDivider(color = Color(0xFFF0F0F0), modifier = Modifier.padding(horizontal = 16.dp))
-                }
+            CartItemsList(
+                items = items,
+                onIncrease = cartViewModel::increaseQuantity,
+                onDecrease = cartViewModel::decreaseQuantity,
+                onRemove = cartViewModel::removeItem,
+                modifier = Modifier.weight(1f)
+            )
+            CheckoutPanel(
+                subtotal = cartViewModel.totalPrice,
+                total = cartViewModel.totalWithFees,
+                orderError = orderError,
+                isPlacingOrder = isPlacingOrder,
+                onPlaceOrder = { cartViewModel.placeOrder(onSuccess = { showSuccessDialog = true }) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun OrderSuccessDialog(onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = { },
+        confirmButton = {
+            Surface(
+                onClick = onConfirm,
+                shape = RoundedCornerShape(50.dp),
+                color = PrimaryBlue
+            ) {
+                Text(
+                    "Gerai",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp)
+                )
             }
+        },
+        title = {
+            Text("Užsakymas pateiktas! 🎉", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        },
+        text = {
+            Text(
+                "Jūsų užsakymas sėkmingai pateiktas. Netrukus pradėsime jį ruošti!",
+                fontSize = 14.sp,
+                color = TextSecondary
+            )
+        },
+        shape = RoundedCornerShape(16.dp),
+        containerColor = Color.White
+    )
+}
 
-            // Apačios suma
-            Surface(color = Color.White, shadowElevation = 8.dp) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(16.dp)
-                ) {
-                    // Summary card
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = CardBackground,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(
-                                "Užsakymo suvestinė",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = TextPrimary
-                            )
-                            Spacer(Modifier.height(12.dp))
+/** [itemCount] == null – krepšelis tuščias, kiekis nerodomas. */
+@Composable
+private fun CartHeader(itemCount: Int?) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 16.dp)
+    ) {
+        Text("Krepšelis", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+        if (itemCount != null) {
+            Text(
+                "$itemCount prekės",
+                fontSize = 13.sp,
+                color = TextSecondary,
+                modifier = Modifier.align(Alignment.CenterEnd)
+            )
+        }
+    }
+}
 
-                            val subtotal = cartViewModel.totalPrice
-                            val delivery = 2.99
-                            val serviceFee = 0.99
-                            val total = subtotal + delivery + serviceFee
+@Composable
+private fun EmptyCartContent(modifier: Modifier = Modifier) {
+    Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("🛒", fontSize = 48.sp)
+            Spacer(Modifier.height(16.dp))
+            Text("Krepšelis tuščias", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+            Spacer(Modifier.height(8.dp))
+            Text("Pridėk patiekalų iš meniu", fontSize = 14.sp, color = TextSecondary)
+        }
+    }
+}
 
-                            SummaryRow("Tarpinė suma", subtotal)
-                            Spacer(Modifier.height(6.dp))
-                            SummaryRow("Pristatymas", delivery)
-                            Spacer(Modifier.height(6.dp))
-                            SummaryRow("Aptarnavimo mokestis", serviceFee)
-                            Spacer(Modifier.height(12.dp))
+@Composable
+private fun CartItemsList(
+    items: List<CartItem>,
+    onIncrease: (Int) -> Unit,
+    onDecrease: (Int) -> Unit,
+    onRemove: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    LazyColumn(modifier = modifier) {
+        items(items) { item ->
+            CartItemRow(
+                item = item,
+                onIncrease = { onIncrease(item.dishId) },
+                onDecrease = { onDecrease(item.dishId) },
+                onRemove = { onRemove(item.dishId) }
+            )
+            HorizontalDivider(color = DividerLight, modifier = Modifier.padding(horizontal = 16.dp))
+        }
+    }
+}
 
-                            // Divider
-                            androidx.compose.material3.HorizontalDivider(color = Color(0xFFE0E0E0))
-                            Spacer(Modifier.height(12.dp))
+@Composable
+private fun CheckoutPanel(
+    subtotal: Double,
+    total: Double,
+    orderError: String?,
+    isPlacingOrder: Boolean,
+    onPlaceOrder: () -> Unit
+) {
+    Surface(color = Color.White, shadowElevation = 8.dp) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(16.dp)
+        ) {
+            OrderSummaryCard(subtotal = subtotal, total = total)
+            Spacer(Modifier.height(12.dp))
+            if (orderError != null) {
+                Text(
+                    "Klaida: $orderError",
+                    color = Color.Red,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+            }
+            PlaceOrderButton(total = total, isPlacingOrder = isPlacingOrder, onClick = onPlaceOrder)
+        }
+    }
+}
 
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text("Viso:", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-                                Text("€%.2f".format(total), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-                            }
-                        }
-                    }
+@Composable
+private fun OrderSummaryCard(subtotal: Double, total: Double) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = CardBackground,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("Užsakymo suvestinė", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+            Spacer(Modifier.height(12.dp))
+            SummaryRow("Tarpinė suma", subtotal)
+            Spacer(Modifier.height(6.dp))
+            SummaryRow("Pristatymas", CartViewModel.DELIVERY_FEE)
+            Spacer(Modifier.height(6.dp))
+            SummaryRow("Aptarnavimo mokestis", CartViewModel.SERVICE_FEE)
+            Spacer(Modifier.height(12.dp))
+            HorizontalDivider(color = DividerGray)
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("Viso:", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                Text("€%.2f".format(total), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+            }
+        }
+    }
+}
 
-                    Spacer(Modifier.height(12.dp))
-
-                    if (orderError != null) {
-                        Text(
-                            "Klaida: $orderError",
-                            color = Color.Red,
-                            fontSize = 13.sp,
-                            modifier = Modifier.padding(bottom = 8.dp)
-                        )
-                    }
-
-                    Surface(
-                        onClick = {
-                            if (!isPlacingOrder) {
-                                cartViewModel.placeOrder(onSuccess = { showSuccessDialog = true })
-                            }
-                        },
-                        shape = RoundedCornerShape(50.dp),
-                        color = if (isPlacingOrder) PrimaryBlue.copy(alpha = 0.6f) else PrimaryBlue,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            if (isPlacingOrder) {
-                                CircularProgressIndicator(
-                                    color = Color.White,
-                                    modifier = Modifier.padding(vertical = 10.dp).size(24.dp),
-                                    strokeWidth = 2.dp
-                                )
-                            } else {
-                                Text(
-                                    "Užsakyti · €%.2f".format(cartViewModel.totalPrice + 2.99 + 0.99),
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp,
-                                    modifier = Modifier.padding(vertical = 14.dp)
-                                )
-                            }
-                        }
-                    }
-                }
+@Composable
+private fun PlaceOrderButton(total: Double, isPlacingOrder: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick = { if (!isPlacingOrder) onClick() },
+        shape = RoundedCornerShape(50.dp),
+        color = if (isPlacingOrder) PrimaryBlue.copy(alpha = DISABLED_ALPHA) else PrimaryBlue,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            if (isPlacingOrder) {
+                CircularProgressIndicator(
+                    color = Color.White,
+                    modifier = Modifier.padding(vertical = 10.dp).size(24.dp),
+                    strokeWidth = 2.dp
+                )
+            } else {
+                Text(
+                    "Užsakyti · €%.2f".format(total),
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    modifier = Modifier.padding(vertical = 14.dp)
+                )
             }
         }
     }
@@ -282,9 +324,9 @@ fun CartItemRow(
                 }
             }
             Spacer(Modifier.width(4.dp))
-            Surface(onClick = onRemove, shape = CircleShape, color = Color(0xFFFFF0F0), modifier = Modifier.size(30.dp)) {
+            Surface(onClick = onRemove, shape = CircleShape, color = DeleteBackground, modifier = Modifier.size(30.dp)) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.Delete, contentDescription = "Ištrinti", tint = Color(0xFFE24B4A), modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Delete, contentDescription = "Ištrinti", tint = HeartRed, modifier = Modifier.size(16.dp))
                 }
             }
         }

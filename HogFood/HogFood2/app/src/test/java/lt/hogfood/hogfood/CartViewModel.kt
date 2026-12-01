@@ -343,4 +343,22 @@ class CartViewModelTest {
         assertEquals(1, viewModel.items.value.size)
         assertEquals(1, viewModel.items.value[0].quantity)
     }
+
+    // ===== HW2 R2: mokesčiai perkelti iš CartScreen į ViewModel =====
+
+    @Test
+    fun `totalWithFees adds delivery and service fees to subtotal`() {
+        viewModel.addToCart(mockDish, 2)
+
+        assertEquals(29.78, viewModel.totalWithFees, 0.01)
+    }
+
+    @Test
+    fun `totalWithFees of empty cart equals fees only`() {
+        assertEquals(
+            CartViewModel.DELIVERY_FEE + CartViewModel.SERVICE_FEE,
+            viewModel.totalWithFees,
+            0.01
+        )
+    }
 }

@@ -31,6 +31,10 @@ class CartViewModel(
     val totalCount: Int
         get() = _items.value.sumOf { it.quantity }
 
+    /** Galutinė suma su pristatymo ir aptarnavimo mokesčiais (anksčiau skaičiuota CartScreen'e dukart). */
+    val totalWithFees: Double
+        get() = totalPrice + DELIVERY_FEE + SERVICE_FEE
+
     fun addToCart(dish: DishDetails, quantity: Int) {
         val current = _items.value.toMutableList()
         val existing = current.indexOfFirst { it.dishId == dish.id }
@@ -105,5 +109,10 @@ class CartViewModel(
                 _isPlacingOrder.value = false
             }
         }
+    }
+
+    companion object {
+        const val DELIVERY_FEE = 2.99
+        const val SERVICE_FEE = 0.99
     }
 }
